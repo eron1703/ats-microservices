@@ -1,0 +1,263 @@
+openapi: 3.1.0
+info:
+  title: Workflow Service
+  version: 1.0.0
+  description: Review workflow and recruiter actions
+
+servers:
+  - url: http://workflow-service.ats-backend.svc.cluster.local
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Service is healthy
+
+  /reviews:
+    get:
+      summary: List reviews
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, completed]
+        - name: reviewer_id
+          in: query
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: List of reviews
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Review'
+                  total:
+                    type: integer
+
+    post:
+      summary: Create review
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewCreate'
+      responses:
+        '201':
+          description: Review created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+
+  /reviews/{id}:
+    get:
+      summary: Get review details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Review details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewDetail'
+
+    patch:
+      summary: Update review
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                score:
+                  type: integer
+                  minimum: 1
+                  maximum: 10
+                comments:
+                  type: string
+                decision:
+                  type: string
+                  enum: [proceed, reject, hold]
+      responses:
+        '200':
+          description: Review updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+
+  /reviews/{id}/action:
+    post:
+      summary: Take action on review
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action_type]
+              properties:
+                action_type:
+                  type: string
+                  enum: [send_email, update_status, schedule_interview]
+                email_template:
+                  type: string
+                  example: interview_invite
+                email_variables:
+                  type: object
+                new_status:
+                  type: string
+                  enum: [reviewed, interview, offer, rejected]
+                interview_date:
+                  type: string
+                  format: date-time
+      responses:
+        '202':
+          description: Action queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: queued
+                  action_id:
+                    type: string
+
+  /reviews/pending:
+    get:
+      summary: Get pending reviews for current user
+      responses:
+        '200':
+          description: Pending reviews
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReviewDetail'
+
+components:
+  schemas:
+    Review:
+      type: object
+      properties:
+        id:
+          type: integer
+        application_id:
+          type: integer
+        reviewer_id:
+          type: integer
+        reviewer_name:
+          type: string
+        score:
+          type: integer
+          minimum: 1
+          maximum: 10
+        comments:
+          type: string
+        review_type:
+          type: string
+          enum: [initial_screen, technical, final]
+        decision:
+          type: string
+          enum: [proceed, reject, hold]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ReviewDetail:
+      allOf:
+        - $ref: '#/components/schemas/Review'
+        - type: object
+          properties:
+            application:
+              type: object
+              properties:
+                id:
+                  type: integer
+                candidate:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                    name:
+                      type: string
+                    email:
+                      type: string
+                job:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                    title:
+                      type: string
+                match_score:
+                  type: number
+                  format: float
+
+    ReviewCreate:
+      type: object
+      required: [application_id, reviewer_id]
+      properties:
+        application_id:
+          type: integer
+        reviewer_id:
+          type: integer
+        reviewer_name:
+          type: string
+        score:
+          type: integer
+          minimum: 1
+          maximum: 10
+        comments:
+          type: string
+        review_type:
+          type: string
+          enum: [initial_screen, technical, final]
+          default: initial_screen
+        decision:
+          type: string
+          enum: [proceed, reject, hold]

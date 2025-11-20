@@ -1,0 +1,157 @@
+openapi: 3.1.0
+info:
+  title: Email Service
+  version: 1.0.0
+  description: Zoho email integration for reading and sending emails
+
+servers:
+  - url: http://email-service.ats-backend.svc.cluster.local
+    description: Internal K8s service
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: healthy
+
+  /send:
+    post:
+      summary: Send email via Zoho
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to, template]
+              properties:
+                to:
+                  type: string
+                  format: email
+                  example: candidate@example.com
+                template:
+                  type: string
+                  enum: [interview_invite, rejection, status_update, confirmation]
+                  example: interview_invite
+                variables:
+                  type: object
+                  additionalProperties: true
+                  example:
+                    candidate_name: John Doe
+                    job_title: Senior Backend Engineer
+                    interview_date: "2025-01-25"
+      responses:
+        '202':
+          description: Email queued for sending
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: queued
+                  message_id:
+                    type: string
+        '400':
+          description: Invalid request
+        '500':
+          description: Server error
+
+  /inbox:
+    get:
+      summary: Fetch new emails from Zoho inbox
+      responses:
+        '200':
+          description: List of new emails
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Email'
+
+  /inbox/{id}:
+    get:
+      summary: Get email details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Email details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Email'
+        '404':
+          description: Email not found
+
+  /sync:
+    post:
+      summary: Manual sync trigger
+      responses:
+        '202':
+          description: Sync started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: syncing
+
+components:
+  schemas:
+    Email:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "zoho-msg-12345"
+        from:
+          type: string
+          format: email
+          example: applicant@example.com
+        to:
+          type: string
+          format: email
+        subject:
+          type: string
+          example: "Application for Senior Backend Engineer"
+        body:
+          type: string
+        html_body:
+          type: string
+        attachments:
+          type: array
+          items:
+            type: object
+            properties:
+              filename:
+                type: string
+                example: resume.pdf
+              size:
+                type: integer
+                example: 245678
+              url:
+                type: string
+                example: s3://ats-resumes/resume-123.pdf
+        received_at:
+          type: string
+          format: date-time
+          example: "2025-01-19T10:30:00Z"

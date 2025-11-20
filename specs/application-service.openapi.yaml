@@ -1,0 +1,218 @@
+openapi: 3.1.0
+info:
+  title: Application Service
+  version: 1.0.0
+  description: Candidate-job applications
+
+servers:
+  - url: http://application-service.ats-backend.svc.cluster.local
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Service is healthy
+
+  /applications:
+    get:
+      summary: List all applications
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [new, reviewed, interview, offer, rejected]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: List of applications
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Application'
+                  total:
+                    type: integer
+
+    post:
+      summary: Create application
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationCreate'
+      responses:
+        '201':
+          description: Application created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '409':
+          description: Duplicate application
+
+  /applications/{id}:
+    get:
+      summary: Get application details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Application details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDetail'
+
+  /applications/{id}/status:
+    patch:
+      summary: Update application status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [reviewed, interview, offer, rejected]
+                rejection_reason:
+                  type: string
+      responses:
+        '200':
+          description: Status updated
+        '400':
+          description: Invalid status transition
+
+  /jobs/{job_id}/applications:
+    get:
+      summary: Get applications for job
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Applications for job
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApplicationDetail'
+
+  /candidates/{candidate_id}/applications:
+    get:
+      summary: Get candidate's applications
+      parameters:
+        - name: candidate_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Candidate's applications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Application'
+
+components:
+  schemas:
+    Application:
+      type: object
+      properties:
+        id:
+          type: integer
+        candidate_id:
+          type: integer
+        job_id:
+          type: integer
+        source:
+          type: string
+          enum: [email, webform, manual]
+        status:
+          type: string
+          enum: [new, reviewed, interview, offer, rejected, withdrawn]
+        applied_at:
+          type: string
+          format: date-time
+        reviewed_at:
+          type: string
+          format: date-time
+
+    ApplicationDetail:
+      allOf:
+        - $ref: '#/components/schemas/Application'
+        - type: object
+          properties:
+            candidate:
+              type: object
+              properties:
+                id:
+                  type: integer
+                name:
+                  type: string
+                email:
+                  type: string
+            job:
+              type: object
+              properties:
+                id:
+                  type: integer
+                title:
+                  type: string
+            cover_letter:
+              type: string
+            match_score:
+              type: number
+              format: float
+
+    ApplicationCreate:
+      type: object
+      required: [candidate_id, job_id, source]
+      properties:
+        candidate_id:
+          type: integer
+        job_id:
+          type: integer
+        source:
+          type: string
+          enum: [email, webform, manual]
+        cover_letter:
+          type: string
+        resume_id:
+          type: integer

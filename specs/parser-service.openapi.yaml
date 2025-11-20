@@ -1,0 +1,137 @@
+openapi: 3.1.0
+info:
+  title: Parser Service
+  version: 1.0.0
+  description: Resume parsing with NLP
+
+servers:
+  - url: http://parser-service.ats-backend.svc.cluster.local
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Service is healthy
+
+  /parse:
+    post:
+      summary: Parse resume file
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                candidate_id:
+                  type: integer
+      responses:
+        '202':
+          description: Parsing started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  job_id:
+                    type: string
+                  status:
+                    type: string
+                    example: parsing
+        '400':
+          description: Invalid file
+
+  /parse/{job_id}/status:
+    get:
+      summary: Get parsing status
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Parse status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [pending, parsing, completed, failed]
+                  progress:
+                    type: integer
+                    minimum: 0
+                    maximum: 100
+
+  /parse/{job_id}/result:
+    get:
+      summary: Get parsed data
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Parsed resume data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParsedResume'
+        '404':
+          description: Job not found
+
+components:
+  schemas:
+    ParsedResume:
+      type: object
+      properties:
+        name:
+          type: string
+          example: John Doe
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          example: +1234567890
+        skills:
+          type: array
+          items:
+            type: string
+          example: [Python, FastAPI, PostgreSQL, Docker, Kubernetes]
+        experience_years:
+          type: integer
+          example: 5
+        education:
+          type: array
+          items:
+            type: object
+            properties:
+              degree:
+                type: string
+              institution:
+                type: string
+              year:
+                type: integer
+        github_url:
+          type: string
+        linkedin_url:
+          type: string
+        location:
+          type: string
+        confidence_score:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1

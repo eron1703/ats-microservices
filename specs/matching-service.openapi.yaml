@@ -1,0 +1,196 @@
+openapi: 3.1.0
+info:
+  title: Matching Service
+  version: 1.0.0
+  description: AI-powered candidate-job matching
+
+servers:
+  - url: http://matching-service.ats-backend.svc.cluster.local
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Service is healthy
+
+  /match:
+    post:
+      summary: Calculate match score
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [candidate_id, job_id]
+              properties:
+                candidate_id:
+                  type: integer
+                job_id:
+                  type: integer
+      responses:
+        '200':
+          description: Match score calculated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchScore'
+
+  /jobs/{job_id}/matches:
+    get:
+      summary: Get ranked candidates for job
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: min_score
+          in: query
+          schema:
+            type: number
+            format: float
+            default: 0.7
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 100
+      responses:
+        '200':
+          description: Ranked candidate matches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    candidate_id:
+                      type: integer
+                    candidate_name:
+                      type: string
+                    candidate_email:
+                      type: string
+                    match_score:
+                      $ref: '#/components/schemas/MatchScore'
+
+  /embeddings/candidate/{id}:
+    post:
+      summary: Generate candidate embedding
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '201':
+          description: Embedding generated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  candidate_id:
+                    type: integer
+                  vector_dimension:
+                    type: integer
+                  model:
+                    type: string
+
+  /embeddings/job/{id}:
+    post:
+      summary: Generate job embedding
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '201':
+          description: Embedding generated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  job_id:
+                    type: integer
+                  vector_dimension:
+                    type: integer
+                  model:
+                    type: string
+
+components:
+  schemas:
+    MatchScore:
+      type: object
+      properties:
+        candidate_id:
+          type: integer
+        job_id:
+          type: integer
+        overall_score:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 100
+          example: 87.5
+        semantic_score:
+          type: number
+          format: float
+          example: 35.2
+        hard_requirements_score:
+          type: number
+          format: float
+          example: 40.0
+        soft_requirements_score:
+          type: number
+          format: float
+          example: 12.3
+        explanation:
+          type: object
+          properties:
+            semantic_similarity:
+              type: number
+              format: float
+              example: 0.88
+            hard_requirements_met:
+              type: integer
+              example: 4
+            hard_requirements_total:
+              type: integer
+              example: 4
+            soft_requirements_met:
+              type: integer
+              example: 2
+            soft_requirements_total:
+              type: integer
+              example: 3
+            matched_skills:
+              type: array
+              items:
+                type: string
+              example: [Python, FastAPI, PostgreSQL, Kubernetes]
+            missing_skills:
+              type: array
+              items:
+                type: string
+              example: [AWS]
+            strengths:
+              type: array
+              items:
+                type: string
+              example: ["Strong Python experience", "Production Kubernetes"]
+            concerns:
+              type: array
+              items:
+                type: string
+              example: ["No AWS experience mentioned"]
+        calculated_at:
+          type: string
+          format: date-time

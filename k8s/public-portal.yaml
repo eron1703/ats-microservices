@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: public-portal
+  namespace: ats-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: public-portal
+  template:
+    metadata:
+      labels:
+        app: public-portal
+    spec:
+      containers:
+      - name: public-portal
+        image: ats/public-portal:latest
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 3000
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: public-portal
+  namespace: ats-frontend
+spec:
+  selector:
+    app: public-portal
+  ports:
+  - protocol: TCP
+    port: 3000
+    targetPort: 3000
+    nodePort: 30081
+  type: NodePort
